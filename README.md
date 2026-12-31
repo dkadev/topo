@@ -10,17 +10,14 @@ Automated web reconnaissance pipeline for Red Team engagements, packaged as a si
 
 ## Phase Pipeline
 
-```
- 1. Alive      httpx probe with title/tech/status      → meta/alive-httpx.txt, lists/alive.txt
- 2. Passive    gau (Wayback, Common Crawl, OTX)        → lists/passive.txt
- 3. Crawl      katana non-headless                     → lists/crawl.txt
- 4. SPA detect low yield or SPA framework in tech      → lists/spa-candidates.txt
- 5. Headless   katana -headless on SPA candidates only → lists/headless.txt
- 6. Merge      dedupe + noise filter                   → lists/merged(-unfiltered).txt
- 7. Responses  httpx fetch + store, decode 2xx into corpus/, keep all
-               exchanges raw in meta/responses/
- 8. JS         download bundles, jsluice urls          → corpus/…, findings/js.jsonl
-```
+<p align="center">
+  <img src="assets/topo-stages.svg" alt="topo — Target → Observe → Probe → Obtain" width="720">
+</p>
+
+- **TARGET** — tasks to narrow the testing.
+- **OBSERVE** — passive checks against the target.
+- **PROBE** — active checks against the target.
+- **OBTAIN** — tasks to organize and clean output.
 
 Secret detection is out of scope: run [sstk](https://github.com/dkadev/sstk) against the `corpus/` directory.
 

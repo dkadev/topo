@@ -19,7 +19,7 @@ func Warnf(format string, a ...any) { fmt.Fprintf(Out, "[!] "+format+"\n", a...)
 // Errorf logs an error line ("[ERROR] ").
 func Errorf(format string, a ...any) { fmt.Fprintf(Out, "[ERROR] "+format+"\n", a...) }
 
-// Stepf prints a phase banner.
-func Stepf(n int, title string) {
-	fmt.Fprintf(Out, "\n=== Phase %d: %s ===\n", n, title)
+// Stepf prints a phase banner with its T.O.P.O. stage.
+func Stepf(stage string, n int, title string) {
+	fmt.Fprintf(Out, "\n=== [%s] Phase %d: %s ===\n", stage, n, title)
 }

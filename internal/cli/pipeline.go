@@ -30,6 +30,19 @@ func registry() []tool.Tool {
 	}
 }
 
+// phaseStages maps each phase's machine ID to its T.O.P.O. stage. Display
+// only — phase IDs stay the resume-sentinel keys.
+var phaseStages = map[string]string{
+	"alive":       "TARGET",
+	"passive":     "OBSERVE",
+	"crawl":       "PROBE",
+	"spa-detect":  "PROBE",
+	"headless":    "PROBE",
+	"merge":       "OBTAIN",
+	"responses":   "OBTAIN",
+	"js-analysis": "OBTAIN",
+}
+
 var phaseTitles = map[string]string{
 	"alive":       "Alive host detection (httpx)",
 	"passive":     "Passive URL discovery (gau)",
@@ -180,7 +193,7 @@ func runPipelineWith(ctx context.Context, cfg tool.Config, phases []tool.Tool) e
 	}
 
 	for i, p := range phases {
-		tool.Stepf(i+1, phaseTitles[p.Name()])
+		tool.Stepf(phaseStages[p.Name()], i+1, phaseTitles[p.Name()])
 
 		if p.Name() == "passive" && cfg.SkipPassive {
 			tool.Logf("Skipping passive phase (--skip-passive)")

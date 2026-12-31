@@ -147,6 +147,11 @@ func runPipelineWith(ctx context.Context, cfg tool.Config, phases []tool.Tool) e
 		Exec:       &tool.Executor{DryRun: cfg.DryRun},
 		Scope:      scope.NewEngine(domains),
 	}
+	var roots []string
+	if eng, ok := in.Scope.(*scope.Engine); ok {
+		roots = eng.Roots()
+	}
+	runAt := time.Now().UTC()
 
 	for _, d := range []string{cfg.RunDir, filepath.Join(cfg.RunDir, "lists"), filepath.Join(cfg.RunDir, "findings"), filepath.Join(cfg.RunDir, "meta"), cfg.Corpus()} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
@@ -226,6 +231,11 @@ func runPipelineWith(ctx context.Context, cfg tool.Config, phases []tool.Tool) e
 	}
 
 	data := collectSummary(cfg, len(domains))
+	if !cfg.DryRun {
+		if err := output.WriteContext(data, cfg, roots, runAt); err != nil {
+			return fmt.Errorf("failed to write run context: %w", err)
+		}
+	}
 	return output.Summary(os.Stderr, data, cfg)
 }
 

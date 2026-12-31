@@ -3,6 +3,7 @@
 package scope
 
 import (
+	"sort"
 	"strings"
 
 	"github.com/dkadev/topo/pkg/tool"
@@ -40,6 +41,16 @@ func NewEngine(domains []string) *Engine {
 
 // Len returns the number of distinct scope roots.
 func (e *Engine) Len() int { return len(e.roots) }
+
+// Roots returns the enforced root domains, sorted for stable output.
+func (e *Engine) Roots() []string {
+	out := make([]string, 0, len(e.roots))
+	for r := range e.roots {
+		out = append(out, r)
+	}
+	sort.Strings(out)
+	return out
+}
 
 // Filter keeps only URLs whose host root is in scope. Lines that are not
 // http(s) URLs are dropped, matching the shell awk filter. It returns the

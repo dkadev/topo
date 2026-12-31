@@ -218,3 +218,36 @@ func TestRegistryOrderMatchesTopoSh(t *testing.T) {
 		t.Errorf("registry order = %v, want %v", names, want)
 	}
 }
+
+func TestRunPipelineWritesContextFile(t *testing.T) {
+	var logs strings.Builder
+	tool.Out = &logs
+	defer func() { tool.Out = os.Stderr }()
+
+	cfg := newTestCfg(t)
+	n := 0
+	phases := []tool.Tool{
+		stubPhase{"alive", "meta/alive-httpx.txt", &n},
+		stubPhase{"merge", "", &n},
+	}
+	if err := runPipelineWith(t.Context(), cfg, phases); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(cfg.RunDir, "CONTEXT.md"))
+	if err != nil {
+		t.Fatalf("CONTEXT.md: %v", err)
+	}
+	s := string(b)
+	for _, want := range []string{
+		"Alive hosts | 0", "example.com",
+		"Input:", filepath.Base(cfg.Input), "(1 domains)",
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("CONTEXT.md missing %q\n%s", want, s)
+		}
+	}
+	// Scope roots listed, not just the count.
+	if !strings.Contains(s, "## Scope") || !strings.Contains(s, "## Counts") {
+		t.Errorf("CONTEXT.md missing sections:\n%s", s)
+	}
+}

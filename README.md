@@ -2,9 +2,11 @@
   <img src="assets/logo.jpeg" alt="topo — Multi-Phase Web Reconnaissance Pipeline">
 </p>
 
-# topo — Multi-Phase Web Reconnaissance Pipeline
+> **T**arget → **O**bserve → **P**robe → **O**btain.
+> 
+> *Topo* is Spanish for **mole**: it tunnels under the terrain and surfaces with the goods.
 
-> **TOPO** — **T**arget → **O**bserve → **P**robe → **O**btain. *Topo* is Spanish for **mole**: it tunnels under the terrain and surfaces with the goods.
+# `topo` — Multi-Phase Web Reconnaissance Pipeline
 
 Automated web reconnaissance pipeline for Red Team engagements, packaged as a single Go binary. topo orchestrates locally-installed tools (it implements no recon logic itself), enforces scope, batches work, and structures output.
 

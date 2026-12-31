@@ -25,8 +25,8 @@ func TestOrganizeCorpus(t *testing.T) {
 	// Simulate httpx's store: hash names under the response/ layer, one
 	// 200 (HTML), one 403, one 404. Organized bodies land directly under
 	// corpus/{host}/ (no response/ layer).
-	storeDir := filepath.Join(corpus, "response", "example.net")
-	expectDir := filepath.Join(corpus, "example.net")
+	storeDir := filepath.Join(corpus, "response", "example.org")
+	expectDir := filepath.Join(corpus, "example.org")
 	if err := os.MkdirAll(storeDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -48,9 +48,9 @@ func TestOrganizeCorpus(t *testing.T) {
 			ContentType: ct,
 		})
 	}
-	add("https://example.net/", "aaaa1111.txt", 200, "text/html; charset=UTF-8")
-	add("https://example.net/contacto", "bbbb2222.txt", 403, "text/html")
-	add("https://example.net/missing.js", "cccc3333.txt", 404, "text/html")
+	add("https://example.org/", "aaaa1111.txt", 200, "text/html; charset=UTF-8")
+	add("https://example.org/contacto", "bbbb2222.txt", 403, "text/html")
+	add("https://example.org/missing.js", "cccc3333.txt", 404, "text/html")
 	if err := os.MkdirAll(filepath.Dir(cfg.DownloadsJSONL()), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestOrganizeCorpus(t *testing.T) {
 		"cccc3333.http": files["cccc3333.txt"],
 		"aaaa1111.http": files["aaaa1111.txt"],
 	} {
-		raw, err := os.ReadFile(filepath.Join(cfg.RawResponsesDir(), "example.net", name))
+		raw, err := os.ReadFile(filepath.Join(cfg.RawResponsesDir(), "example.org", name))
 		if err != nil {
 			t.Errorf("raw layer missing %s: %v", name, err)
 			continue
@@ -102,7 +102,7 @@ func TestOrganizeCorpus(t *testing.T) {
 	if err != nil {
 		t.Fatalf("index.txt: %v", err)
 	}
-	if !strings.Contains(string(idx), "example.net/index.html\thttps://example.net/") {
+	if !strings.Contains(string(idx), "example.org/index.html\thttps://example.org/") {
 		t.Errorf("index not human-readable:\n%s", idx)
 	}
 	if strings.Contains(string(idx), "contacto") {

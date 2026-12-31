@@ -22,10 +22,10 @@ func TestPassiveFiltersAndExtractsJS(t *testing.T) {
 	bin := dir + "/gau"
 	script := `#!/bin/sh
 cat
-echo "https://app.example.com/a"
+echo "https://app.example.net/a"
 echo "https://evil.example.net/b"
-echo "https://app.example.org/static/app.js?v=1"
-echo "https://app.example.org/static/app.js"
+echo "https://app.example.com/static/app.js?v=1"
+echo "https://app.example.com/static/app.js"
 `
 	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
@@ -34,7 +34,7 @@ echo "https://app.example.org/static/app.js"
 
 	out := t.TempDir()
 	cfg := tool.Config{Input: dir + "/in.txt", RunDir: out, BatchSize: 500}
-	in := tool.Input{Cfg: cfg, Exec: &tool.Executor{}, Scope: scope.NewEngine([]string{"example.org"})}
+	in := tool.Input{Cfg: cfg, Exec: &tool.Executor{}, Scope: scope.NewEngine([]string{"example.com"})}
 
 	res, err := Passive(t.Context(), in)
 	if err != nil {
@@ -44,7 +44,7 @@ echo "https://app.example.org/static/app.js"
 		t.Errorf("Count = %d, want 2 (out-of-scope dropped)", res.Count)
 	}
 	urls, _ := tool.ReadLines(cfg.PassiveURLs())
-	if !reflect.DeepEqual(urls, []string{"https://app.example.org/static/app.js?v=1", "https://app.example.org/static/app.js"}) {
+	if !reflect.DeepEqual(urls, []string{"https://app.example.com/static/app.js?v=1", "https://app.example.com/static/app.js"}) {
 		t.Errorf("passive_urls.txt = %q", urls)
 	}
 }

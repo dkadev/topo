@@ -9,16 +9,16 @@ import (
 func TestURLTargetMirrorsPath(t *testing.T) {
 	taken := map[string]string{}
 	cases := [][3]string{
-		{"https://example.net/", "index.txt"},
-		{"https://example.net", "index.txt"},
-		{"https://example.net/contacto", "contacto.txt"},
-		{"https://example.net/contacto/", filepath.Join("contacto", "index.txt")},
-		{"https://example.net/blog/post/1", filepath.Join("blog", "post", "1.txt")},
-		{"https://example.net/js/app.js", filepath.Join("js", "app.js.txt")},
+		{"https://example.org/", "index.txt"},
+		{"https://example.org", "index.txt"},
+		{"https://example.org/contacto", "contacto.txt"},
+		{"https://example.org/contacto/", filepath.Join("contacto", "index.txt")},
+		{"https://example.org/blog/post/1", filepath.Join("blog", "post", "1.txt")},
+		{"https://example.org/js/app.js", filepath.Join("js", "app.js.txt")},
 	}
 	for _, c := range cases {
 		got := URLTarget("/corpus", c[0], ".txt", taken)
-		want := filepath.Join("/corpus", "example.net", c[1])
+		want := filepath.Join("/corpus", "example.org", c[1])
 		if got != want {
 			t.Errorf("URLTarget(%q) = %q, want %q", c[0], got, want)
 		}

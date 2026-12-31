@@ -13,12 +13,12 @@ import (
 // (the 20261229 corpus), pinning the decoder to httpx's actual output
 // format. Skipped when that run directory is not present.
 func TestDecodeRealStoredExchange(t *testing.T) {
-	const real = "../../../output/20261229-111603/corpus/example.net/user/login.txt"
+	const real = "../../../output/20261229-111603/corpus/example.org/user/login.txt"
 	ex, err := os.ReadFile(filepath.FromSlash(real))
 	if err != nil {
 		t.Skipf("real corpus not present: %v", err)
 	}
-	body, warn := decodeStoredBody(ex, "https://example.net/user/login", tool.ResponseSizeToSave)
+	body, warn := decodeStoredBody(ex, "https://example.org/user/login", tool.ResponseSizeToSave)
 	if warn != "" {
 		t.Fatalf("unexpected warning: %q", warn)
 	}

@@ -19,24 +19,24 @@ func TestSpaPhaseDetectsCandidates(t *testing.T) {
 	// alive: three hosts; fast: one high-yield, one low-yield (1 URL);
 	// meta: one SPA-framework host with high yield.
 	if err := tool.WriteLines(cfg.Alive(), []string{
-		"https://high-yield.example.org",
-		"https://low-yield.example.org",
-		"https://spa-tech.example.org",
+		"https://high-yield.example.com",
+		"https://low-yield.example.com",
+		"https://spa-tech.example.com",
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := tool.WriteLines(cfg.DiscoveredFast(), []string{
-		"https://high-yield.example.org/1",
-		"https://high-yield.example.org/2",
-		"https://high-yield.example.org/3",
-		"https://high-yield.example.org/4",
-		"https://low-yield.example.org/only",
+		"https://high-yield.example.com/1",
+		"https://high-yield.example.com/2",
+		"https://high-yield.example.com/3",
+		"https://high-yield.example.com/4",
+		"https://low-yield.example.com/only",
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := tool.WriteLines(cfg.AliveMeta(), []string{
-		"https://spa-tech.example.org [200] [React,Next.js]",
-		"https://high-yield.example.org [200] [Nginx]",
+		"https://spa-tech.example.com [200] [React,Next.js]",
+		"https://high-yield.example.com [200] [Nginx]",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestSpaPhaseDetectsCandidates(t *testing.T) {
 	got, _ := tool.ReadLines(cfg.SpaCandidates())
 	// high-yield: 4 URLs (> threshold, no SPA tech) → NOT a candidate;
 	// low-yield: 1 URL → candidate; spa-tech: SPA framework → candidate.
-	want := []string{"low-yield.example.org", "spa-tech.example.org"}
+	want := []string{"low-yield.example.com", "spa-tech.example.com"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("spa_candidates.txt = %q, want %q", got, want)
 	}
@@ -62,7 +62,7 @@ func TestSpaPhaseAllAliveWhenFastEmpty(t *testing.T) {
 	if err := os.MkdirAll(cfg.OutDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := tool.WriteLines(cfg.Alive(), []string{"https://a.example.org", "https://b.example.org"}); err != nil {
+	if err := tool.WriteLines(cfg.Alive(), []string{"https://a.example.com", "https://b.example.com"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := tool.Touch(cfg.DiscoveredFast()); err != nil {
@@ -72,7 +72,7 @@ func TestSpaPhaseAllAliveWhenFastEmpty(t *testing.T) {
 		t.Fatalf("spaPhase.Run: %v", err)
 	}
 	got, _ := tool.ReadLines(cfg.SpaCandidates())
-	want := []string{"a.example.org", "b.example.org"}
+	want := []string{"a.example.com", "b.example.com"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("spa_candidates.txt = %q, want %q", got, want)
 	}

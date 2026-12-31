@@ -46,9 +46,9 @@ for a in "$@"; do
   [ "$prev" = "-o" ] && out="$a"
   prev="$a"
 done
-lines='https://app.example.org/page1
-https://app.example.org/styles.css
-https://app.example.org/_next/static/chunks/main.js
+lines='https://app.example.com/page1
+https://app.example.com/styles.css
+https://app.example.com/_next/static/chunks/main.js
 https://evil.example.net/x'
 if [ -n "$out" ]; then mkdir -p "$(dirname "$out")" && printf '%s\n' "$lines" > "$out"; else printf '%s\n' "$lines"; fi
 `
@@ -59,12 +59,12 @@ if [ -n "$out" ]; then mkdir -p "$(dirname "$out")" && printf '%s\n' "$lines" > 
 
 	out := t.TempDir()
 	cfg := tool.Config{Input: dir + "/in.txt", RunDir: out, BatchSize: 500}
-	if err := tool.WriteLines(cfg.Alive(), []string{"https://app.example.org"}); err != nil {
+	if err := tool.WriteLines(cfg.Alive(), []string{"https://app.example.com"}); err != nil {
 		t.Fatal(err)
 	}
 	in := tool.Input{
 		Cfg: cfg, Exec: &tool.Executor{},
-		Scope:      scope.NewEngine([]string{"example.org"}),
+		Scope:      scope.NewEngine([]string{"example.com"}),
 		TotalInput: 1,
 	}
 
@@ -76,8 +76,8 @@ if [ -n "$out" ]; then mkdir -p "$(dirname "$out")" && printf '%s\n' "$lines" > 
 	// Noise filter preserves input order (grep -viE); the chunk is
 	// kept because JS URLs bypass the noise filter.
 	want := []string{
-		"https://app.example.org/page1",
-		"https://app.example.org/_next/static/chunks/main.js",
+		"https://app.example.com/page1",
+		"https://app.example.com/_next/static/chunks/main.js",
 	}
 	if !reflect.DeepEqual(lines, want) {
 		t.Errorf("discovered_fast.txt = %q, want %q", lines, want)

@@ -142,3 +142,74 @@ func TestDownloadSkipsHTTPErrorBodies(t *testing.T) {
 		t.Errorf("garbage saved despite HTTP error: %v", matches)
 	}
 }
+
+// Fake curl serves a JS URL with a real bundle and another .js URL with an
+// HTML page (the SPA-fallback lie): naming must follow the response type.
+func TestDownloadAndAnalyzeNamesByContentType(t *testing.T) {
+	dir := t.TempDir()
+	bin := dir + "/curl"
+	script := `#!/bin/sh
+url=""
+for a in "$@"; do
+  case "$a" in https://*) url="$a" ;; esac
+done
+case "$url" in
+  *bundle.js)  printf '<!DOCTYPE html><html>spa</html>' ;;
+  *app.min.js) printf 'console.log(1)' ;;
+esac
+printf '\n%s\n' "text/html"
+`
+	// The content type is per-URL; the fixture above prints text/html for
+	// both, so split it: emit the type matching the served body.
+	script = `#!/bin/sh
+url=""
+for a in "$@"; do
+  case "$a" in https://*) url="$a" ;; esac
+done
+case "$url" in
+  *bundle.js)  printf '<!DOCTYPE html><html>spa</html>\ntext/html\n' ;;
+  *app.min.js) printf 'console.log(1)\napplication/javascript\n' ;;
+esac
+`
+	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	out := t.TempDir()
+	cfg := tool.Config{RunDir: out, MaxJSSize: 1 << 20}
+	if err := tool.WriteLines(cfg.JSURLs(), []string{
+		"https://h.com/js/bundle.js",
+		"https://h.com/js/app.min.js",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	in := tool.Input{Cfg: cfg, Exec: &tool.Executor{}}
+
+	downloaded, err := DownloadAndAnalyze(t.Context(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if downloaded != 2 {
+		t.Errorf("downloaded = %d, want 2", downloaded)
+	}
+	// The HTML page served at a .js URL is named honestly.
+	html, err := os.ReadFile(filepath.Join(cfg.Corpus(), "h.com", "js", "bundle.js.html"))
+	if err != nil {
+		t.Fatalf("bundle body: %v", err)
+	}
+	if !strings.Contains(string(html), "<!DOCTYPE html>") {
+		t.Errorf("bundle body = %q", html)
+	}
+	if _, err := os.Stat(filepath.Join(cfg.Corpus(), "h.com", "js", "bundle.js")); !os.IsNotExist(err) {
+		t.Error("non-JS body saved as .js")
+	}
+	// The real bundle keeps its original filename.
+	js, err := os.ReadFile(filepath.Join(cfg.Corpus(), "h.com", "js", "app.min.js"))
+	if err != nil {
+		t.Fatalf("app.min.js: %v", err)
+	}
+	if !strings.Contains(string(js), "console.log") {
+		t.Errorf("app.min.js body = %q", js)
+	}
+}

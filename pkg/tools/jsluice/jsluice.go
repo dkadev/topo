@@ -1,13 +1,15 @@
 // Package jsluice implements phase 8: JS URL collection, bundle download
-// (via curl), and jsluice urls/secrets analysis.
+// (via curl), and jsluice urls analysis.
 package jsluice
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/dkadev/topo/pkg/aggregator"
 	"github.com/dkadev/topo/pkg/tool"
@@ -65,7 +67,7 @@ func walkCorpus(corpus string) ([]string, error) {
 }
 
 // DownloadAndAnalyze downloads each in-scope JS URL into the per-host corpus
-// directory and, when jsluice is installed, appends urls/secrets findings.
+// directory and, when jsluice is installed, appends extracted JS URLs (jsluice urls).
 func DownloadAndAnalyze(ctx context.Context, in tool.Input) (int, error) {
 	cfg := in.Cfg
 	findings := cfg.JSFindings()
@@ -75,7 +77,7 @@ func DownloadAndAnalyze(ctx context.Context, in tool.Input) (int, error) {
 		if err != nil {
 			return 0, err
 		}
-		tool.Logf("DRY-RUN: download %d JS file(s) (curl -s --max-time %d -r 0-%d <url>)",
+		tool.Logf("DRY-RUN: download %d JS file(s) (curl -s --fail --max-time %d -r 0-%d -w '\\n%%{content_type}' <url>)",
 			len(urls), tool.CurlMaxTime, cfg.MaxJSSize)
 		return 0, nil
 	}
@@ -91,11 +93,13 @@ func DownloadAndAnalyze(ctx context.Context, in tool.Input) (int, error) {
 	downloaded := 0
 	taken := map[string]string{} // corpus target → source URL
 	for _, u := range urls {
-		target := tool.URLTarget(cfg.Corpus(), u, ".js", taken)
-		if target == "" {
+		// Cache probe uses the .js name; a URL that turned out non-JS on a
+		// previous run is re-fetched (harmless) and re-named honestly.
+		cache := tool.URLTarget(cfg.Corpus(), u, ".js", taken)
+		if cache == "" {
 			continue
 		}
-		if _, err := os.Stat(target); err == nil {
+		if _, err := os.Stat(cache); err == nil {
 			downloaded++ // cached from a previous run
 			continue
 		}
@@ -104,10 +108,26 @@ func DownloadAndAnalyze(ctx context.Context, in tool.Input) (int, error) {
 			"-s", "--fail",
 			"--max-time", fmt.Sprint(tool.CurlMaxTime),
 			"-r", fmt.Sprintf("0-%d", cfg.MaxJSSize), u,
+			"-w", "\n%{content_type}",
 		}}
-		body, err := in.Exec.Exec(ctx, cmd, tool.JSDownloadTimeout)
-		if err != nil || len(body) == 0 {
+		out, err := in.Exec.Exec(ctx, cmd, tool.JSDownloadTimeout)
+		if err != nil || len(out) == 0 {
 			continue // HTTP error or empty download: no garbage saved
+		}
+		// curl -w appends "\n%{content_type}" after the body; split at the
+		// last newline of the trailing-trimmed output (curl itself writes
+		// no newline after the type, but tolerate one).
+		trimmed := bytes.TrimSuffix(out, []byte("\n"))
+		body, ct := trimmed, ""
+		if i := bytes.LastIndexByte(trimmed, '\n'); i >= 0 {
+			body, ct = trimmed[:i], string(trimmed[i+1:])
+		}
+		if len(body) == 0 {
+			continue // HTTP error or empty download: no garbage saved
+		}
+		target := tool.URLTarget(cfg.Corpus(), u, tool.ExtFor(ct, u, body), taken)
+		if target == "" {
+			continue
 		}
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return downloaded, fmt.Errorf("failed to create %s: %w", filepath.Dir(target), err)
@@ -118,10 +138,14 @@ func DownloadAndAnalyze(ctx context.Context, in tool.Input) (int, error) {
 		taken[target] = u
 		downloaded++
 
+		// Only genuinely-JavaScript saves feed jsluice.
+		if !strings.EqualFold(filepath.Ext(target), ".js") {
+			continue
+		}
 		if Installed() {
-			out, err := in.Exec.Exec(ctx, tool.Cmd{Name: "jsluice", Args: []string{"urls", target}}, tool.GAUProcessTimeout)
-			if err == nil && len(out) > 0 {
-				if err := tool.AppendBytes(findings, out); err != nil {
+			res, err := in.Exec.Exec(ctx, tool.Cmd{Name: "jsluice", Args: []string{"urls", target}}, tool.GAUProcessTimeout)
+			if err == nil && len(res) > 0 {
+				if err := tool.AppendBytes(findings, res); err != nil {
 					return downloaded, err
 				}
 			}

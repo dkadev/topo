@@ -1,6 +1,7 @@
 package tool
 
 import (
+	"bytes"
 	"crypto/sha1"
 	"encoding/hex"
 	"fmt"
@@ -45,6 +46,12 @@ func (c Config) RawGau() string        { return c.meta("gau-raw.txt") }
 func (c Config) JSURLs() string        { return c.list("js-urls.txt") }
 func (c Config) JSFindings() string    { return c.finding("js.jsonl") }
 func (c Config) Corpus() string        { return filepath.Join(c.RunDir, "corpus") }
+
+// RawResponsesDir is the raw exchange layer: every exchange httpx stored —
+// 2xx and non-2xx alike — is kept here byte-identical, disposable.
+func (c Config) RawResponsesDir() string {
+	return filepath.Join(c.RunDir, "meta", "responses")
+}
 
 // ReadLines returns the non-empty trimmed lines of a file.
 func ReadLines(path string) ([]string, error) {
@@ -233,6 +240,68 @@ func ExtractCorpusJSURLs(content string) []string {
 
 // SPAFrameworks matches SPA tech-detect names (shell phase 4c grep).
 var SPAFrameworks = regexp.MustCompile(`(?i)React|Vue|Angular|Astro|Next\.js|Nuxt|Svelte|Gatsby`)
+
+// mimeExt maps the Content-Type values worth naming by onto file
+// extensions. // ponytail: six-entry-at-a-time map — extend when a run
+// surfaces a type the corpus actually stores.
+var mimeExt = map[string]string{
+	"text/html":              ".html",
+	"text/plain":             ".txt",
+	"application/json":       ".json",
+	"application/javascript": ".js",
+	"text/javascript":        ".js",
+	"text/css":               ".css",
+	"application/xml":        ".xml",
+	"text/xml":               ".xml",
+	"application/pdf":        ".pdf",
+	"application/xhtml+xml":  ".xhtml",
+	"text/csv":               ".csv",
+	"image/svg+xml":          ".svg",
+}
+
+// magicExts maps body leading bytes to extensions, used when no extension
+// can be derived from Content-Type or URL.
+var magicExts = []struct {
+	sig []byte
+	ext string
+}{
+	{[]byte("PK\x03\x04"), ".zip"},
+	{[]byte{0x1f, 0x8b}, ".gz"},
+	{[]byte("%PDF"), ".pdf"},
+	{[]byte("\x89PNG\r\n\x1a\n"), ".png"},
+	{[]byte("\xff\xd8\xff"), ".jpg"},
+	{[]byte("GIF8"), ".gif"},
+	{[]byte("wOF2"), ".woff2"},
+	{[]byte("OTTO"), ".otf"},
+}
+
+// ExtFor resolves a corpus file's extension so the name describes the
+// payload: 1) the server Content-Type when it maps to a known type (MIME
+// only — matched before ';' with case ignored); 2) else the URL path's own
+// extension; 3) else .txt for text/* types; 4) else a magic-byte sniff of
+// peek (the first bytes of the stored body); 5) else .dat.
+func ExtFor(contentType, urlPath string, peek []byte) string {
+	mt := strings.ToLower(strings.TrimSpace(strings.SplitN(contentType, ";", 2)[0]))
+	if ext, ok := mimeExt[mt]; ok {
+		return ext
+	}
+	p := urlPath
+	if i := strings.IndexAny(p, "?#"); i >= 0 {
+		p = p[:i]
+	}
+	if ext := filepath.Ext(p); ext != "" {
+		return ext
+	}
+	if strings.HasPrefix(mt, "text/") {
+		return ".txt"
+	}
+	for _, m := range magicExts {
+		if bytes.HasPrefix(peek, m.sig) {
+			return m.ext
+		}
+	}
+	return ".dat"
+}
 
 // TempBatch writes lines to a temp file for tools that take a list file
 // (-l/-list). The caller must run cleanup.

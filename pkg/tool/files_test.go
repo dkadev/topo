@@ -121,3 +121,30 @@ func TestSplitBatches(t *testing.T) {
 		t.Errorf("SplitBatches(nil) = %v, want nil", got)
 	}
 }
+
+func TestExtFor(t *testing.T) {
+	cases := []struct {
+		ct, path string
+		peek     []byte
+		want     string
+	}{
+		{"text/html; charset=UTF-8", "/user/login", nil, ".html"},
+		{"APPLICATION/JSON", "/x", nil, ".json"},
+		{"text/csv; charset=ISO-8859-1", "/e.csv", nil, ".csv"},
+		{"image/svg+xml", "/img/logo", nil, ".svg"},
+		{"", "/img/pic.jpg", nil, ".jpg"},
+		{"application/octet-stream", "/img/pic.jpg", nil, ".jpg"},
+		{"application/json", "/api/users", nil, ".json"},
+		{"text/markdown", "/notes", nil, ".txt"},
+		{"application/octet-stream", "/d", []byte("PK\x03\x04rest"), ".zip"},
+		{"", "/d", []byte{0x1f, 0x8b, 0x00}, ".gz"},
+		{"", "/d", []byte("%PDF-1.7"), ".pdf"},
+		{"", "/d", []byte("plain text"), ".dat"},
+		{"text/plain", "/x?query=1", nil, ".txt"},
+	}
+	for _, c := range cases {
+		if got := ExtFor(c.ct, c.path, c.peek); got != c.want {
+			t.Errorf("ExtFor(%q, %q, %v) = %q, want %q", c.ct, c.path, c.peek, got, c.want)
+		}
+	}
+}

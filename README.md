@@ -17,7 +17,8 @@ Automated web reconnaissance pipeline for Red Team engagements, packaged as a si
  4. SPA detect low yield or SPA framework in tech      → lists/spa-candidates.txt
  5. Headless   katana -headless on SPA candidates only → lists/headless.txt
  6. Merge      dedupe + noise filter                   → lists/merged(-unfiltered).txt
- 7. Responses  httpx fetch + store, 2xx only           → corpus/{host}/{url-path}/
+ 7. Responses  httpx fetch + store, decode 2xx into corpus/, keep all
+               exchanges raw in meta/responses/
  8. JS         download bundles, jsluice urls          → corpus/…, findings/js.jsonl
 ```
 
@@ -91,6 +92,8 @@ Each launch writes its own run directory — past runs are never overwritten:
 ```
 out/
   20260102-150405/              # one run
+    CONTEXT.md                  # human + agent orientation: run identity,
+                                # scope, per-phase counts, artifact map
     lists/                      # processed URL lists, one per source
       alive.txt  passive.txt  crawl.txt  headless.txt
       spa-candidates.txt  merged.txt  merged-unfiltered.txt  js-urls.txt
@@ -99,17 +102,21 @@ out/
     meta/                       # raw, unfiltered tool output (traceability)
       alive-httpx.txt  gau-raw.txt  katana-crawl-raw.txt
       katana-headless-raw.txt  fetches.jsonl  httpx-store-index.txt
-    corpus/                     # downloaded content, mirrors the URL tree
+    meta/responses/             # raw exchange layer: every fetched HTTP
+                                # exchange (2xx and errors alike), untouched,
+                                # named .http (full HTTP message)
+    corpus/                     # decoded 2xx response bodies, mirrors the
+                                # URL tree with true extensions
       index.txt                 # file → URL index
       host.example.com/
-        index.txt               # response body of / (2xx only)
-        contacto.txt            # response body of /contacto
+        index.html              # response body of / (HTML served)
+        contacto.html           # response body of /contacto
         core/misc/drupal.js     # bundle with its original name
-        core/misc/drupal.js.txt # response body of that URL
+        core/misc/drupal.js.txt # response body of that URL (plain text)
   20260103-090000/              # the next launch, side by side
 ```
 
-`meta/` keeps exactly what each tool printed — filters transform it into `lists/`, never in place. The corpus mirrors the URL directory structure with readable names (short hash infix only on collision); non-2xx bodies (403/404/redirects/5xx) are deleted during organization.
+`meta/` keeps exactly what each tool printed — filters transform it into `lists/`, never in place. Organizing the corpus keeps **two layers**: `meta/responses/` holds every stored exchange untouched (2xx and non-2xx — nothing is deleted, disposable when disk is tight), while `corpus/` holds decoded 2xx bodies under readable URL-mirrored names whose extension is resolved in this order: the server `Content-Type` when it maps to a known type, else the URL's own extension, else a magic-byte sniff (extensionless URLs) with `.dat` as the last resort. A short hash infix appears only on collision.
 
 ## Behavior Notes
 
@@ -118,13 +125,17 @@ out/
 - **Batching**: phases split input at `--batch-size` (×20 for response storage) with sleeps between batches; katana auto-reduces concurrency/rate on large inputs.
 - **Noise filter**: Next.js chunks, `/dev/std*`, `/proc/self`, fonts, images and source maps are stripped from the fetch list; JS URLs bypass it and `merged-unfiltered.txt` keeps the pre-filter state for debugging.
 - **Dry-run**: logs the exact command lines and creates no files.
+- **Run context**: every completed run writes `CONTEXT.md` at its root — run
+  identity, enforced scope roots, per-phase counts, and an artifact map —
+  rewritten on every completion so it never goes stale. The same counts print
+  to stderr as the closing summary; `CONTEXT.md` makes them persistent.
 - **Tool failure semantics**: a failing batch logs a warning and continues; the run aborts only when no hosts are alive or no URLs are discovered.
 
 ## Gotchas
 
 - **Chrome is required for phase 5**: without it, headless crawl yields nothing (`--skip-headless` avoids the attempt).
 - **gau rate limits**: Wayback/Common Crawl occasionally throttle; the inter-batch sleeps mitigate, reduce `--batch-size` if needed.
-- **Disk**: the corpus grows with every 2xx response — check free space on large runs.
+- **Disk**: the corpus grows with every 2xx response and `meta/responses/` duplicates it with raw exchanges (errors included) — when space is tight the `meta/responses/` layer is safe to delete after a run; the decoded corpus is not.
 - **CRLF domains files** are handled automatically.
 
 ## Development

@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-31
+
+### Added
+
+- **Decoded corpus with honest extensions**: the organize phase dechunks and
+  gunzips stored responses and writes 2xx bodies named by the server's
+  Content-Type (fallbacks: URL extension → magic-byte sniff → `.dat`).
+  `login.txt` holding HTML is now `login.html`.
+- **Raw exchange layer**: every fetched exchange — 2xx and errors alike — is
+  kept byte-identical as `.http` files under `meta/responses/` and indexed by
+  the store index copy. Non-2xx responses are no longer destroyed.
+- **Self-describing runs**: every completed run writes `CONTEXT.md` at its
+  root — run identity, enforced scope roots, per-phase counts, and an
+  artifact map — rewritten on every completion so it never goes stale.
+- Downloader names saves by response content type: bundles keep their
+  original `.js` filenames; HTML pages served at `.js` URLs land as
+  `.js.html`.
+
+### Changed
+
+- Test fixtures and docs use RFC-2606 reserved domains only.
+
+[0.2.0]: https://github.com/dkadev/topo/releases/tag/v0.2.0
+
 ## [0.1.0] - 2026-12-29
 
 First release: the `topo.sh` zsh pipeline, rewritten as a single Go binary.

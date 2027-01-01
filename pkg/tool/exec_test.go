@@ -76,3 +76,18 @@ func TestLookPathOK(t *testing.T) {
 		t.Error("LookPathOK(missing) = true")
 	}
 }
+
+func TestExecVerboseEchoesCommand(t *testing.T) {
+	var buf strings.Builder
+	Out = &buf
+	defer func() { Out = os.Stderr }()
+
+	e := &Executor{Verbose: true}
+	_, err := e.Exec(t.Context(), Cmd{Name: "echo", Args: []string{"hi"}}, 10)
+	if err != nil {
+		t.Fatalf("Exec: %v", err)
+	}
+	if !strings.Contains(buf.String(), "EXEC: echo hi") {
+		t.Errorf("missing EXEC echo: %q", buf.String())
+	}
+}

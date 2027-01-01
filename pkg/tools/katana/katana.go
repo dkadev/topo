@@ -12,7 +12,7 @@ import (
 
 // FastCmd builds the phase 3 invocation. An empty outputPath means batch
 // mode (stdout appended by the caller).
-func FastCmd(listPath, outputPath string, concurrency, rate, depth int) tool.Cmd {
+func FastCmd(listPath, outputPath string, concurrency, rate, depth int, ua, proxy string) tool.Cmd {
 	args := []string{
 		"-list", listPath,
 		"-silent",
@@ -25,6 +25,9 @@ func FastCmd(listPath, outputPath string, concurrency, rate, depth int) tool.Cmd
 		"-timeout", fmt.Sprint(tool.KatanaTimeout),
 		"-retry", "1",
 	}
+	if proxy != "" {
+		args = append(args, "-proxy", proxy)
+	}
 	if outputPath != "" {
 		args = append(args, "-o", outputPath)
 	}
@@ -32,20 +35,24 @@ func FastCmd(listPath, outputPath string, concurrency, rate, depth int) tool.Cmd
 }
 
 // HeadlessCmd builds the phase 5 invocation.
-func HeadlessCmd(listPath, outputPath string) tool.Cmd {
+func HeadlessCmd(listPath, outputPath string, threads int, ua, proxy string) tool.Cmd {
 	args := []string{
 		"-list", listPath,
 		"-silent",
 		"-headless",
+		"-H", "User-Agent: " + ua,
 		"-known-files", "all",
 		"-depth", fmt.Sprint(tool.HeadlessDepth),
 		"-field-scope", "fqdn",
 		"-form-extraction",
-		"-concurrency", fmt.Sprint(tool.KatanaHeadlessConcurrency),
+		"-concurrency", fmt.Sprint(threads),
 		"-rate-limit", fmt.Sprint(tool.KatanaHeadlessRate),
 		"-timeout", fmt.Sprint(tool.HeadlessTimeout),
 		"-system-chrome",
 		"-headless-options", "-no-sandbox --disable-gpu --disable-dev-shm-usage",
+	}
+	if proxy != "" {
+		args = append(args, "-proxy", proxy)
 	}
 	if outputPath != "" {
 		args = append(args, "-o", outputPath)
@@ -60,16 +67,31 @@ func Fast(ctx context.Context, in tool.Input) (*tool.PhaseResult, error) {
 	cfg := in.Cfg
 	raw := cfg.RawCrawl()
 	out := cfg.DiscoveredFast()
+	ua := cfg.UA()
+	proxy := cfg.ProxyAddr()
 
+	reduced := in.TotalInput > cfg.BatchSize
 	concurrency, rate := tool.KatanaConcurrency, tool.KatanaRate
-	if in.TotalInput > cfg.BatchSize {
+	if reduced {
 		concurrency, rate = tool.ReducedKatanaConcurrency, tool.ReducedKatanaRate
-		tool.Logf("Large input (%d > %d) — katana: concurrency=%d, rate=%d, depth=%d",
-			in.TotalInput, cfg.BatchSize, concurrency, rate, tool.KatanaDepth)
+	}
+	if threads := in.Cfg.Threads; threads > 0 {
+		// Operator intent wins for worker counts; the reduced rate limit and
+		// depth still apply on large inputs.
+		concurrency = threads
+	}
+	if reduced {
+		if in.Cfg.Threads > 0 {
+			tool.Logf("Large input (%d > %d) — katana: concurrency=%d (operator -t), rate=%d, depth=%d (reduced)",
+				in.TotalInput, cfg.BatchSize, concurrency, rate, tool.KatanaDepth)
+		} else {
+			tool.Logf("Large input (%d > %d) — katana: concurrency=%d, rate=%d, depth=%d",
+				in.TotalInput, cfg.BatchSize, concurrency, rate, tool.KatanaDepth)
+		}
 	}
 
 	if cfg.DryRun {
-		logCrawlPlan(in, FastCmd(cfg.Alive(), raw, concurrency, rate, tool.KatanaDepth))
+		logCrawlPlan(in, FastCmd(cfg.Alive(), raw, concurrency, rate, tool.KatanaDepth, ua, proxy))
 		return nil, nil
 	}
 
@@ -77,7 +99,7 @@ func Fast(ctx context.Context, in tool.Input) (*tool.PhaseResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := crawl(ctx, in, hosts, FastCmd(cfg.Alive(), raw, concurrency, rate, tool.KatanaDepth), raw); err != nil {
+	if err := crawl(ctx, in, hosts, FastCmd(cfg.Alive(), raw, concurrency, rate, tool.KatanaDepth, ua, proxy), raw); err != nil {
 		return nil, err
 	}
 	return filteredResult(in, raw, out)
@@ -89,9 +111,12 @@ func Headless(ctx context.Context, in tool.Input, listPath string) (*tool.PhaseR
 	cfg := in.Cfg
 	raw := cfg.RawHeadless()
 	out := cfg.DiscoveredHeadless()
+	threads := cfg.Workers(tool.KatanaHeadlessConcurrency)
+	ua := cfg.UA()
+	proxy := cfg.ProxyAddr()
 
 	if cfg.DryRun {
-		logCrawlPlan(in, HeadlessCmd(listPath, raw))
+		logCrawlPlan(in, HeadlessCmd(listPath, raw, threads, ua, proxy))
 		return nil, nil
 	}
 
@@ -99,7 +124,7 @@ func Headless(ctx context.Context, in tool.Input, listPath string) (*tool.PhaseR
 	if err != nil {
 		return nil, err
 	}
-	if err := crawl(ctx, in, hosts, HeadlessCmd(listPath, raw), raw); err != nil {
+	if err := crawl(ctx, in, hosts, HeadlessCmd(listPath, raw, threads, ua, proxy), raw); err != nil {
 		return nil, err
 	}
 	return filteredResult(in, raw, out)

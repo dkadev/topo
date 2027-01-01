@@ -157,7 +157,7 @@ func runPipelineWith(ctx context.Context, cfg tool.Config, phases []tool.Tool) e
 		Cfg:        cfg,
 		Domains:    domains,
 		TotalInput: len(domains),
-		Exec:       &tool.Executor{DryRun: cfg.DryRun},
+		Exec:       &tool.Executor{DryRun: cfg.DryRun, Verbose: cfg.Verbose},
 		Scope:      scope.NewEngine(domains),
 	}
 	var roots []string
@@ -175,6 +175,9 @@ func runPipelineWith(ctx context.Context, cfg tool.Config, phases []tool.Tool) e
 	tool.Logf("Input: %s (%d domains)", cfg.Input, len(domains))
 	tool.Logf("Run: %s", cfg.RunDir)
 	tool.Logf("Batch size: %d", cfg.BatchSize)
+	if cfg.Threads > 0 {
+		tool.Logf("Threads: %d (override for every phase)", cfg.Threads)
+	}
 	if eng, ok := in.Scope.(*scope.Engine); ok {
 		tool.Logf("Scope: %d root domains from %s", eng.Len(), cfg.Input)
 	}

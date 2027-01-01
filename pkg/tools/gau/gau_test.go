@@ -11,9 +11,15 @@ import (
 )
 
 func TestPassiveCmd(t *testing.T) {
-	got := PassiveCmd().String()
+	got := PassiveCmd(5, "").String()
 	if got != "gau --threads 5" {
 		t.Errorf("PassiveCmd = %q", got)
+	}
+}
+
+func TestPassiveCmdOverride(t *testing.T) {
+	if got := PassiveCmd(12, "").String(); got != "gau --threads 12" {
+		t.Errorf("PassiveCmd override = %q", got)
 	}
 }
 
@@ -73,5 +79,12 @@ func TestPassiveMissingToolTouchesOutputs(t *testing.T) {
 	}
 	if !strings.Contains(logs.String(), "gau not installed") {
 		t.Errorf("missing skip warning: %q", logs.String())
+	}
+}
+
+func TestPassiveCmdProxy(t *testing.T) {
+	got := PassiveCmd(5, "http://127.0.0.1:8080")
+	if !strings.Contains(got.String(), "-p http://127.0.0.1:8080") {
+		t.Errorf("PassiveCmd proxy = %q", got.String())
 	}
 }

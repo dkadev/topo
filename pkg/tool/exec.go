@@ -34,6 +34,9 @@ func joinArgs(args []string) string {
 // always string slices — no shell in the middle.
 type Executor struct {
 	DryRun bool
+	// Verbose echoes the exact command line to stderr before every real
+	// execution (-V). Pure-Go phases have no command to echo.
+	Verbose bool
 }
 
 // Exec runs the command, capturing stdout. The process is bounded by
@@ -47,6 +50,9 @@ func (e *Executor) ExecStdin(ctx context.Context, c Cmd, stdin []byte, timeoutSe
 	if e.DryRun {
 		Logf("DRY-RUN: %s", c.String())
 		return nil, nil
+	}
+	if e.Verbose {
+		Logf("EXEC: %s", c.String())
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(timeoutSec)*time.Second)
 	defer cancel()

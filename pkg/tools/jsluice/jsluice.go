@@ -105,6 +105,8 @@ func DownloadAndAnalyze(ctx context.Context, in tool.Input) (int, error) {
 		}
 
 		cmd := tool.Cmd{Name: "curl", Args: []string{
+			"-A", in.Cfg.UA(),
+			"-x", in.Cfg.ProxyAddr(),
 			"-s", "--fail",
 			"--max-time", fmt.Sprint(tool.CurlMaxTime),
 			"-r", fmt.Sprintf("0-%d", cfg.MaxJSSize), u,

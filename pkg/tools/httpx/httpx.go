@@ -13,13 +13,17 @@ import (
 
 // AliveCmd builds the phase 1 invocation. An empty outputPath means batch
 // mode: stdout is captured and appended by the caller (shell `>>` redirect).
-func AliveCmd(inputPath, outputPath string) tool.Cmd {
+func AliveCmd(inputPath, outputPath string, threads int, ua, proxy string) tool.Cmd {
 	args := []string{
 		"-l", inputPath,
 		"-silent", "-follow-redirects", "-no-color",
-		"-threads", fmt.Sprint(tool.HTTPXThreads),
+		"-H", "User-Agent: " + ua,
+		"-threads", fmt.Sprint(threads),
 		"-rate-limit", fmt.Sprint(tool.HTTPXRate),
 		"-title", "-tech-detect", "-status-code",
+	}
+	if proxy != "" {
+		args = append(args, "-proxy", proxy)
 	}
 	if outputPath != "" {
 		args = append(args, "-o", outputPath)
@@ -33,6 +37,9 @@ func AliveCmd(inputPath, outputPath string) tool.Cmd {
 func Alive(ctx context.Context, in tool.Input) (*tool.PhaseResult, error) {
 	cfg := in.Cfg
 	raw := cfg.AliveMeta()
+	threads := cfg.Workers(tool.HTTPXThreads)
+	ua := cfg.UA()
+	proxy := cfg.ProxyAddr()
 
 	if cfg.DryRun {
 		logPlan(in, raw)
@@ -46,7 +53,7 @@ func Alive(ctx context.Context, in tool.Input) (*tool.PhaseResult, error) {
 		}
 		for i, batch := range tool.SplitBatches(in.Domains, cfg.BatchSize) {
 			tool.Logf("  httpx batch %d: %d domains", i+1, len(batch))
-			out, err := runBatch(ctx, in, batch)
+			out, err := runBatch(ctx, in, batch, threads)
 			if err != nil {
 				tool.Warnf("httpx batch failed: %v", err)
 			}
@@ -56,7 +63,7 @@ func Alive(ctx context.Context, in tool.Input) (*tool.PhaseResult, error) {
 			time.Sleep(tool.SleepAlive * time.Second)
 		}
 	} else {
-		if _, err := in.Exec.Exec(ctx, AliveCmd(cfg.Input, raw), tool.HTTPXProcessTimeout); err != nil {
+		if _, err := in.Exec.Exec(ctx, AliveCmd(cfg.Input, raw, threads, ua, proxy), tool.HTTPXProcessTimeout); err != nil {
 			tool.Warnf("httpx failed: %v", err)
 		}
 	}
@@ -87,16 +94,20 @@ func Alive(ctx context.Context, in tool.Input) (*tool.PhaseResult, error) {
 }
 
 // StoreCmd builds the phase 7 invocation.
-func StoreCmd(listPath, outputPath, corpusDir string) tool.Cmd {
+func StoreCmd(listPath, outputPath, corpusDir string, threads int, ua, proxy string) tool.Cmd {
 	args := []string{
 		"-l", listPath,
 		"-silent", "-follow-redirects",
+		"-H", "User-Agent: " + ua,
 		"-json",
 		"-store-response", "-store-response-dir", corpusDir,
 		"-response-size-to-save", fmt.Sprint(tool.ResponseSizeToSave),
-		"-threads", fmt.Sprint(tool.HTTPXThreads),
+		"-threads", fmt.Sprint(threads),
 		"-rate-limit", fmt.Sprint(tool.HTTPXRate),
 		"-timeout", "15",
+	}
+	if proxy != "" {
+		args = append(args, "-proxy", proxy)
 	}
 	if outputPath != "" {
 		args = append(args, "-o", outputPath)
@@ -108,6 +119,9 @@ func StoreCmd(listPath, outputPath, corpusDir string) tool.Cmd {
 // into the corpus, writing metadata to httpx_downloads.jsonl.
 func StoreResponses(ctx context.Context, in tool.Input) (*tool.PhaseResult, error) {
 	cfg := in.Cfg
+	threads := cfg.Workers(tool.HTTPXThreads)
+	ua := cfg.UA()
+	proxy := cfg.ProxyAddr()
 	urls, err := tool.ReadLines(cfg.DiscoveredAll())
 	if err != nil {
 		return nil, err
@@ -125,7 +139,7 @@ func StoreResponses(ctx context.Context, in tool.Input) (*tool.PhaseResult, erro
 		}
 		for i, batch := range tool.SplitBatches(urls, batchSize) {
 			tool.Logf("  httpx batch %d/%d: %d URLs", i+1, len(tool.SplitBatches(urls, batchSize)), len(batch))
-			out, err := runStoreBatch(ctx, in, batch)
+			out, err := runStoreBatch(ctx, in, batch, threads)
 			if err != nil {
 				tool.Warnf("httpx batch failed: %v", err)
 			}
@@ -135,7 +149,7 @@ func StoreResponses(ctx context.Context, in tool.Input) (*tool.PhaseResult, erro
 			time.Sleep(tool.SleepResponses * time.Second)
 		}
 	} else {
-		if _, err := in.Exec.Exec(ctx, StoreCmd(cfg.DiscoveredAll(), cfg.DownloadsJSONL(), cfg.Corpus()), tool.HTTPXProcessTimeout); err != nil {
+		if _, err := in.Exec.Exec(ctx, StoreCmd(cfg.DiscoveredAll(), cfg.DownloadsJSONL(), cfg.Corpus(), threads, ua, proxy), tool.HTTPXProcessTimeout); err != nil {
 			tool.Warnf("httpx failed: %v", err)
 		}
 	}
@@ -143,47 +157,57 @@ func StoreResponses(ctx context.Context, in tool.Input) (*tool.PhaseResult, erro
 	return &tool.PhaseResult{Count: len(urls)}, nil
 }
 
-func runBatch(ctx context.Context, in tool.Input, batch []string) ([]byte, error) {
+func runBatch(ctx context.Context, in tool.Input, batch []string, threads int) ([]byte, error) {
+	ua := in.Cfg.UA()
+	proxy := in.Cfg.ProxyAddr()
 	path, cleanup, err := tool.TempBatch(batch)
 	if err != nil {
 		return nil, err
 	}
 	defer cleanup()
-	return in.Exec.Exec(ctx, AliveCmd(path, ""), tool.HTTPXProcessTimeout)
+	return in.Exec.Exec(ctx, AliveCmd(path, "", threads, ua, proxy), tool.HTTPXProcessTimeout)
 }
 
-func runStoreBatch(ctx context.Context, in tool.Input, batch []string) ([]byte, error) {
+func runStoreBatch(ctx context.Context, in tool.Input, batch []string, threads int) ([]byte, error) {
+	ua := in.Cfg.UA()
+	proxy := in.Cfg.ProxyAddr()
 	path, cleanup, err := tool.TempBatch(batch)
 	if err != nil {
 		return nil, err
 	}
 	defer cleanup()
-	return in.Exec.Exec(ctx, StoreCmd(path, "", in.Cfg.Corpus()), tool.HTTPXProcessTimeout)
+	return in.Exec.Exec(ctx, StoreCmd(path, "", in.Cfg.Corpus(), threads, ua, proxy), tool.HTTPXProcessTimeout)
 }
 
 func logPlan(in tool.Input, meta string) {
 	cfg := in.Cfg
+	threads := cfg.Workers(tool.HTTPXThreads)
+	ua := cfg.UA()
+	proxy := cfg.ProxyAddr()
 	if len(in.Domains) > cfg.BatchSize {
 		batches := tool.SplitBatches(in.Domains, cfg.BatchSize)
 		tool.Logf("Splitting alive detection into batches of %d...", cfg.BatchSize)
 		for i := range batches {
-			tool.Logf("DRY-RUN: %s (batch %d/%d)", AliveCmd(cfg.Input, meta), i+1, len(batches))
+			tool.Logf("DRY-RUN: %s (batch %d/%d)", AliveCmd(cfg.Input, meta, threads, ua, proxy), i+1, len(batches))
 		}
 		return
 	}
-	in.Exec.Exec(context.Background(), AliveCmd(cfg.Input, meta), 0)
+	in.Exec.Exec(context.Background(), AliveCmd(cfg.Input, meta, threads, ua, proxy), 0)
 }
 
 func logStorePlan(in tool.Input, urls []string) {
+	threads := in.Cfg.Workers(tool.HTTPXThreads)
+	ua := in.Cfg.UA()
+	proxy := in.Cfg.ProxyAddr()
 	cfg := in.Cfg
 	batchSize := cfg.BatchSize * 20
 	if len(urls) > batchSize {
 		batches := tool.SplitBatches(urls, batchSize)
 		tool.Logf("Splitting httpx into batches of %d URLs...", batchSize)
 		for i := range batches {
-			tool.Logf("DRY-RUN: %s (batch %d/%d)", StoreCmd(cfg.DiscoveredAll(), cfg.DownloadsJSONL(), cfg.Corpus()), i+1, len(batches))
+			tool.Logf("DRY-RUN: %s (batch %d/%d)", StoreCmd(cfg.DiscoveredAll(), cfg.DownloadsJSONL(), cfg.Corpus(), threads, ua, proxy), i+1, len(batches))
 		}
 		return
 	}
-	in.Exec.Exec(context.Background(), StoreCmd(cfg.DiscoveredAll(), cfg.DownloadsJSONL(), cfg.Corpus()), 0)
+	in.Exec.Exec(context.Background(), StoreCmd(cfg.DiscoveredAll(), cfg.DownloadsJSONL(), cfg.Corpus(), threads, ua, proxy), 0)
 }

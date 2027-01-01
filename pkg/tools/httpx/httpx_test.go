@@ -1,6 +1,7 @@
 package httpx
 
 import (
+	"fmt"
 	"os"
 	"reflect"
 	"strings"
@@ -11,23 +12,27 @@ import (
 )
 
 func TestAliveCmdSingleMode(t *testing.T) {
-	got := AliveCmd("domains.txt", "out/alive_meta.txt")
-	want := "httpx -l domains.txt -silent -follow-redirects -no-color -threads 25 -rate-limit 50 -title -tech-detect -status-code -o out/alive_meta.txt"
+	got := AliveCmd("domains.txt", "out/alive_meta.txt", 25, tool.DefaultUserAgent, "")
+	want := fmt.Sprintf("httpx -l domains.txt -silent -follow-redirects -no-color "+
+		"-H User-Agent: %[1]s -threads 25 -rate-limit 50 -title -tech-detect -status-code -o out/alive_meta.txt",
+		tool.DefaultUserAgent)
 	if got.String() != want {
 		t.Errorf("AliveCmd = %q, want %q", got.String(), want)
 	}
 }
 
 func TestAliveCmdBatchModeOmitsO(t *testing.T) {
-	got := AliveCmd("/tmp/batch", "")
+	got := AliveCmd("/tmp/batch", "", 25, tool.DefaultUserAgent, "")
 	if strings.Contains(got.String(), " -o") {
 		t.Errorf("batch mode must not carry -o: %q", got.String())
 	}
 }
 
 func TestStoreCmdSingleMode(t *testing.T) {
-	got := StoreCmd("out/discovered_all.txt", "out/httpx_downloads.jsonl", "out/corpus")
-	want := "httpx -l out/discovered_all.txt -silent -follow-redirects -json -store-response -store-response-dir out/corpus -response-size-to-save 20000000 -threads 25 -rate-limit 50 -timeout 15 -o out/httpx_downloads.jsonl"
+	got := StoreCmd("out/discovered_all.txt", "out/httpx_downloads.jsonl", "out/corpus", 25, tool.DefaultUserAgent, "")
+	want := fmt.Sprintf("httpx -l out/discovered_all.txt -silent -follow-redirects "+
+		"-H User-Agent: %[1]s -json -store-response -store-response-dir out/corpus -response-size-to-save 20000000 -threads 25 -rate-limit 50 -timeout 15 -o out/httpx_downloads.jsonl",
+		tool.DefaultUserAgent)
 	if got.String() != want {
 		t.Errorf("StoreCmd = %q, want %q", got.String(), want)
 	}
@@ -77,5 +82,19 @@ if [ -n "$out" ]; then mkdir -p "$(dirname "$out")" && printf '%s\n' "$lines" > 
 	raw, _ := tool.ReadLines(cfg.AliveMeta())
 	if len(raw) != 2 {
 		t.Errorf("raw meta lines = %d, want 2 (unfiltered)", len(raw))
+	}
+}
+
+func TestAliveCmdThreadsOverride(t *testing.T) {
+	got := AliveCmd("l", "", 7, tool.DefaultUserAgent, "").String()
+	if !strings.Contains(got, "-threads 7") {
+		t.Errorf("AliveCmd override = %q", got)
+	}
+}
+
+func TestAliveCmdProxyFlag(t *testing.T) {
+	got := AliveCmd("l", "", 25, tool.DefaultUserAgent, "http://127.0.0.1:8080").String()
+	if !strings.Contains(got, "-proxy http://127.0.0.1:8080") {
+		t.Errorf("expected -proxy, got %q", got)
 	}
 }

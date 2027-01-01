@@ -3,6 +3,8 @@ package cli
 import (
 	"fmt"
 	"os/exec"
+	"runtime/debug"
+	"strconv"
 
 	"github.com/spf13/cobra"
 
@@ -16,23 +18,55 @@ const (
 	defaultBatchSize = 500
 )
 
+// version reports the build version: the module version stamped by
+// `go install module@version`, or "dev" for unstamped builds.
+func version() string {
+	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
+		return bi.Main.Version
+	}
+	return "dev"
+}
+
 // Execute builds the topo command tree and runs it.
 func Execute() error {
 	var cfg tool.Config
 
+	var threadsFlag string
+	var proxyFlag string
+	var showVersion bool
+
 	rootCmd := &cobra.Command{
-		Use:   "topo",
-		Short: "TOPO — Targets → Observe → Probe → Obtain: multi-phase web reconnaissance",
+		Use:     "topo",
+		Short:   "TOPO — Targets → Observe → Probe → Obtain: multi-phase web reconnaissance",
+		Version: version(),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if showVersion {
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "topo %s\n", version())
+				return nil
+			}
+			if cmd.Flags().Changed("proxy") {
+				cfg.Proxy, cfg.ProxySet = proxyFlag, true
+			}
+			if threadsFlag != "" {
+				n, err := strconv.Atoi(threadsFlag)
+				if err != nil || n < 1 {
+					return fmt.Errorf("invalid -t: must be an integer >= 1")
+				}
+				cfg.Threads = n
+			}
 			return runPipeline(cmd.Context(), cfg)
 		},
 	}
 	rootCmd.SilenceUsage = true
 
 	f := rootCmd.Flags()
+	f.BoolVarP(&showVersion, "version", "v", false, "print the build version and exit")
 	f.StringVarP(&cfg.Input, "input", "i", defaultInput, "input domains file")
 	f.StringVarP(&cfg.OutDir, "output", "o", defaultOutDir, "output directory")
-	f.BoolVarP(&cfg.Verbose, "verbose", "v", false, "verbose output")
+	f.BoolVarP(&cfg.Verbose, "verbose", "V", false, "verbose output (echo every executed command)")
+	f.StringVarP(&threadsFlag, "threads", "t", "", "worker count override for every phase (default: per-tool constants)")
+	f.StringVarP(&cfg.UserAgent, "user-agent", "U", tool.DefaultUserAgent, "user agent override for active tools")
+	f.StringVar(&proxyFlag, "proxy", "", "route all tool traffic through this proxy (e.g. http://127.0.0.1:8080); pass empty to force direct")
 	f.BoolVar(&cfg.DryRun, "dry-run", false, "log commands without executing them")
 	f.BoolVar(&cfg.Force, "force", false, "re-run phases even when outputs exist")
 	f.BoolVar(&cfg.SkipHeadless, "skip-headless", false, "skip phase 5 (headless crawl)")

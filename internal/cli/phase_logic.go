@@ -113,7 +113,7 @@ func runHeadless(ctx context.Context, in tool.Input) (*tool.PhaseResult, error) 
 
 	if cfg.DryRun {
 		// Preview only; no host list file is materialized.
-		tool.Logf("DRY-RUN: %s", katana.HeadlessCmd("<spa-candidates>", cfg.RawHeadless()))
+		tool.Logf("DRY-RUN: %s", katana.HeadlessCmd("<spa-candidates>", cfg.RawHeadless(), cfg.Workers(tool.KatanaHeadlessConcurrency), cfg.UA(), cfg.ProxyAddr()))
 		return nil, nil
 	}
 

@@ -72,16 +72,20 @@ topo -i domains.txt -o out --batch-size 300
 |------|-------------|---------|
 | `-i INPUT` | Input domains file (one domain per line) | `domains.txt` |
 | `-o OUTDIR` | Base output directory | `out` |
-| `-v` | Verbose output | off |
+| `-v` | Print the build version and exit | — |
+| `-V` | Verbose: echo every executed command | off |
 | `--dry-run` | Log commands without executing | off |
 | `--force` | Re-run phases even when outputs exist | off |
 | `--skip-headless` | Skip phase 5 | off |
 | `--skip-passive` | Skip phase 2 | off |
+| `-t N` / `--threads N` | Worker count override for every phase | per-tool constants |
 | `--headless-all` | Headless on ALL alive hosts | off |
 | `--max-js SIZE` | Max JS download size in bytes | `5000000` |
 | `--batch-size N` | Batch-split threshold | `500` |
 | `--run-id NAME` | Store results in `<outdir>/<NAME>` | timestamp |
 | `--resume` | Resume the most recent run | off |
+| `--proxy URL` | Route all tool traffic through a proxy; empty value forces direct | `HTTPS_PROXY` env |
+| `-U, --user-agent STRING` | User agent override for active tools (httpx, katana, katana-headless, curl) | `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36` |
 | `tools` | List recon tools and install status | — |
 
 ## Run Directory Layout

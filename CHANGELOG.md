@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2027-01-01
+
+### Added
+
+- **Operator tuning flags**: `-t` sets the worker count for every phase,
+  passive and active alike, overriding the per-tool constants (which remain
+  the defaults). Large-input auto-reduction still lowers the rate limit and
+  depth on big runs and logs the effective mix.
+- **User agent control**: `-U/--user-agent` overrides the UA for active tools
+  (httpx, katana, katana-headless, curl). The default is a single modern
+  browser UA — no scanner-default headers reach the wire. Passive lookups
+  (gau) are untouched.
+- **Proxification**: `--proxy URL` routes every tool's traffic through one
+  proxy (httpx, katana including headless Chrome, curl, gau), falling back to
+  `HTTPS_PROXY`/`ALL_PROXY`; `--proxy ""` forces direct.
+
+### Changed
+
+- **`-v` now prints the build version** (`--version` alias; module version
+  when installed via `go install`, `dev` for unstamped builds). Verbose
+  output moved to `-V`, which echoes every executed command line at
+  execution time — previously `-v` was parsed but inert.
+
 ## [0.2.0] - 2026-12-31
 
 ### Added
